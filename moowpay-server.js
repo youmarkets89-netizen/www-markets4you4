@@ -15,8 +15,8 @@ const DEFAULT_PLATFORM = 'gopay';
 const WEBHOOK_SECRET = (process.env.WEBHOOK_SECRET || API_KEY).trim();
 const ALLOWED_ORIGIN = process.env.ALLOWED_ORIGIN || '*';
 const HTML_FILE = path.join(__dirname, 'markets4you.html');
-// Idempotensi sederhana untuk demo. Produksi: ganti dengan database (unique transaction_id).
 const processedHooks = new Map();
+
 function sendJson(res, status, obj) {
   const body = JSON.stringify(obj);
   res.writeHead(status, {
@@ -27,6 +27,7 @@ function sendJson(res, status, obj) {
   });
   res.end(body);
 }
+
 function readBody(req) {
   return new Promise((resolve, reject) => {
     let raw = '';
@@ -45,6 +46,7 @@ function readBody(req) {
     req.on('error', reject);
   });
 }
+
 async function moowFetch(endpoint, body) {
   if (!API_KEY) throw new Error('MOOWPAY_API_KEY belum diisi di environment server.');
   const controller = new AbortController();
@@ -70,6 +72,7 @@ async function moowFetch(endpoint, body) {
   }
   return data;
 }
+
 function verifySignature(dataObj, signatureHex) {
   if (!WEBHOOK_SECRET || !dataObj || !signatureHex) return false;
   const expected = crypto
@@ -80,6 +83,7 @@ function verifySignature(dataObj, signatureHex) {
   const b = Buffer.from(expected.toLowerCase());
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
   if (req.method === 'OPTIONS') {
@@ -105,9 +109,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && url.pathname === '/api/checkout') {
       const body = await readBody(req);
       const amount = parseInt(body.amount, 10);
-      const platform = ['qris', 'gopay', 'shopee'].includes(String(body.platform || '').toLowerCase())
-        ? String(body.platform).toLowerCase()
-        : DEFAULT_PLATFORM;
+      const platform = 'gopay';
       if (!Number.isInteger(amount) || amount <= 0) {
         return sendJson(res, 400, { success: false, message: 'amount harus bilangan rupiah positif.' });
       }
@@ -146,7 +148,6 @@ const server = http.createServer(async (req, res) => {
       const duplicate = processedHooks.has(id);
       if (!duplicate) {
         processedHooks.set(id, { at: Date.now(), status: data.status, total: data.total });
-        // Produksi: simpan ke database, ubah order menjadi lunas, lalu kirim notifikasi asinkron.
       }
       return sendJson(res, 200, { received: true, processed: !duplicate, duplicate });
     }
@@ -155,7 +156,7 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 502, { success: false, message: err.message || 'Kesalahan server internal.' });
   }
 });
+
 server.listen(PORT, () => {
-  console.log(`MOOWPAY demo server berjalan di http://localhost:${PORT}`);
-  console.log(API_KEY ? 'MOOWPAY_API_KEY terbaca dari environment.' : 'PERINGATAN: MOOWPAY_API_KEY belum diisi; mode tidak dapat membuat charge produksi.');
+  console.log(`MOOWPAY server berjalan di port ${PORT}`);
 });
